@@ -141,6 +141,7 @@ export default defineSchema({
     categoryIds: v.array(v.id("categories")),
     tags: v.array(v.string()),
     readMinutes: v.optional(v.number()),
+    views: v.optional(v.number()),
     status: articleStatusValidator,
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -153,6 +154,25 @@ export default defineSchema({
     .index("by_status_updatedAt", ["status", "updatedAt"])
     .index("by_status_publishedAt", ["status", "publishedAt"])
     .searchIndex("search_title", { searchField: "title", filterFields: ["status"] }),
+
+  articleAliases: defineTable({
+    articleId: v.id("articles"),
+    slug: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_slug", ["slug"])
+    .index("by_article", ["articleId"]),
+
+  articleViews: defineTable({
+    articleId: v.id("articles"),
+    viewerKey: v.string(),
+    lastViewedAt: v.number(),
+  }).index("by_article_viewer", ["articleId", "viewerKey"]),
+
+  adminActivity: defineTable({
+    userId: v.id("users"),
+    lastActivityAt: v.number(),
+  }).index("by_user", ["userId"]),
 
   services: defineTable({
     slug: v.string(),

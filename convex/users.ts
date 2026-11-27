@@ -1,7 +1,7 @@
 import { internalMutation, mutation, query } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
-import { getCurrentUser, requirePermission } from "./lib/auth";
+import { getCurrentUser, requirePermission, requireUser } from "./lib/auth";
 import { permissionsFor } from "./lib/permissions";
 import { roleValidator } from "./lib/validators";
 import { logAudit } from "./lib/audit";
@@ -52,6 +52,29 @@ export const me = query({
       },
       permissions: active ? [...permissionsFor(user.role)] : [],
     };
+  },
+});
+
+/** Point d'activité du panneau d'administration. Protégé et limité aux comptes ayant un rôle. */
+export const heartbeat = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const user = await requireUser(ctx);
+    if (!user.role) throw new ConvexError("Cette session ne donne pas accès à l'administration.");
+    const now = Date.now();
+    const existing = await ctx.db
+      .query("adminActivity")
+      .withIndex("by_user", (q) => q.eq("userId", user._id))
+      .unique();
+    if (existing && now - existing.lastActivityAt > 20 * 60 * 1000) {
+      throw new ConvexError("Votre session administrative a expiré après 20 minutes d'inactivité.");
+    }
+    if (existing) {
+      await ctx.db.patch(existing._id, { lastActivityAt: now });
+    } else {
+      await ctx.db.insert("adminActivity", { userId: user._id, lastActivityAt: now });
+    }
+    return null;
   },
 });
 

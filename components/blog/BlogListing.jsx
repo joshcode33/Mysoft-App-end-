@@ -99,6 +99,9 @@ export default function BlogListing({ data, categorySlug, search, page, pageSize
                   <span>{formatDate(featured.publishedAt)}</span>
                   <span>•</span>
                   <span>{featured.readMinutes} min de lecture</span>
+                  {featured.authorName && <><span>•</span><span>Par {featured.authorName}</span></>}
+                  <span>•</span>
+                  <span>{featured.views ?? 0} vues</span>
                 </div>
                 <h2 className="mt-6 text-3xl font-bold tracking-tight sm:text-4xl">{featured.title}</h2>
                 <p className="mt-6 text-lg leading-8 text-base-content/65">{featured.excerpt}</p>
@@ -150,6 +153,8 @@ export default function BlogListing({ data, categorySlug, search, page, pageSize
                     <span>{formatDate(article.publishedAt)}</span>
                     <span>•</span>
                     <span>{article.readMinutes} min</span>
+                    <span>•</span>
+                    <span>{article.views ?? 0} vues</span>
                   </div>
                   <h3 className="mt-5 text-2xl font-bold leading-tight">
                     <Link href={`/blog/${article.slug}`} className="hover:text-primary">

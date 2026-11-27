@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { fetchQuery } from "convex/nextjs";
 import { api } from "../../../convex/_generated/api";
 import ArticleBody from "@/components/admin/ArticleBody";
+import ArticleViewTracker from "@/components/blog/ArticleViewTracker";
 
 // Les articles viennent de Convex : on ne met rien en cache de façon permanente.
 export const dynamic = "force-dynamic";
@@ -37,9 +38,11 @@ export default async function ArticlePage({ params }) {
   const { slug } = await params;
   const article = await loadArticle(slug);
   if (!article) notFound(); // brouillons, archives et slugs inconnus : 404
+  if (article.redirectSlug) redirect(`/blog/${article.redirectSlug}`);
 
   return (
     <article className="mx-auto max-w-3xl px-6 py-24">
+      <ArticleViewTracker articleId={article._id} />
       <Link href="/blog" className="text-sm font-semibold text-primary">
         ← Retour au blog
       </Link>
@@ -59,6 +62,7 @@ export default async function ArticlePage({ params }) {
           ? new Date(article.publishedAt).toLocaleDateString("fr-FR", { dateStyle: "long" })
           : ""}
         {article.readMinutes ? ` · ${article.readMinutes} min de lecture` : ""}
+        {` · ${article.views ?? 0} vues`}
       </p>
       {article.coverImageUrl && (
         // eslint-disable-next-line @next/next/no-img-element

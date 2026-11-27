@@ -10,6 +10,7 @@ import {
   assertReasonableContent,
   detectImageType,
   CONTACT_SUBJECTS,
+  isArticleViewAllowed,
 } from "../convex/lib/validation.ts";
 import { hasPermission, permissionsFor } from "../convex/lib/permissions.ts";
 
@@ -46,6 +47,13 @@ test("e-mail et slug", () => {
   assert.ok(isValidSlug("mon-article-2"));
   assert.ok(!isValidSlug("Mon Article"));
   assert.ok(!isValidSlug("-debut"));
+});
+
+test("vues articles : une nouvelle vue est autorisée après 30 minutes", () => {
+  const now = 1_800_000_000_000;
+  assert.equal(isArticleViewAllowed(undefined, now), true);
+  assert.equal(isArticleViewAllowed(now - 29 * 60 * 1000, now), false);
+  assert.equal(isArticleViewAllowed(now - 30 * 60 * 1000, now), true);
 });
 
 test("liens : seuls http(s) acceptés", () => {

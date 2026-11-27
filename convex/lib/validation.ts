@@ -73,6 +73,10 @@ export function assertSlug(slug: string): string {
   return clean;
 }
 
+export function isArticleViewAllowed(lastViewedAt: number | undefined, now: number): boolean {
+  return lastViewedAt === undefined || now - lastViewedAt >= 30 * 60 * 1000;
+}
+
 export interface ContactInput {
   name: string;
   email: string;

@@ -34,5 +34,14 @@ export async function requirePermission(
   if (!hasPermission(user.role, permission)) {
     throw new ConvexError("Accès refusé : droits insuffisants.");
   }
+  if (user.role) {
+    const activity = await ctx.db
+      .query("adminActivity")
+      .withIndex("by_user", (q) => q.eq("userId", user._id))
+      .unique();
+    if (activity && Date.now() - activity.lastActivityAt > 20 * 60 * 1000) {
+      throw new ConvexError("Votre session administrative a expiré après 20 minutes d'inactivité.");
+    }
+  }
   return user;
 }

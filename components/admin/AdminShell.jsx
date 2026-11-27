@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useConvexAuth, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "../../convex/_generated/api";
 import { AdminContext, ToastContext } from "./AdminContext";
@@ -36,9 +36,46 @@ function Notice({ title, children }) {
 /** Monté seulement quand Convex a validé le jeton : on peut alors appeler le backend. */
 function AuthenticatedShell({ children }) {
   const me = useQuery(api.users.me);
+  const heartbeat = useMutation(api.users.heartbeat);
   const { signOut } = useAuthActions();
   const pathname = usePathname();
+  const router = useRouter();
   const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    if (!me?.user?.role) return;
+
+    let timeoutId;
+    let lastHeartbeat = 0;
+    const expire = async () => {
+      await signOut();
+      router.replace(`/sign-in?expired=1&redirect_url=${encodeURIComponent(pathname)}`);
+    };
+    const markActivity = () => {
+      window.clearTimeout(timeoutId);
+      timeoutId = window.setTimeout(() => void expire(), 20 * 60 * 1000);
+
+      const now = Date.now();
+      if (now - lastHeartbeat >= 60 * 1000) {
+        lastHeartbeat = now;
+        void heartbeat().catch(async () => {
+          await expire();
+        });
+      }
+    };
+
+    void heartbeat().catch(async () => {
+      await expire();
+    });
+    markActivity();
+    const events = ["pointerdown", "keydown", "scroll", "touchstart"];
+    events.forEach((event) => window.addEventListener(event, markActivity, { passive: true }));
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      events.forEach((event) => window.removeEventListener(event, markActivity));
+    };
+  }, [me?.user?.role, heartbeat, signOut, router, pathname]);
 
   const showToast = useCallback((message, type = "success") => {
     setToast({ message, type });

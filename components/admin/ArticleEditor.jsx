@@ -22,6 +22,7 @@ function initialForm(article) {
   return {
     title: article?.title ?? "",
     slug: article?.slug ?? "",
+    authorName: article?.authorName ?? "",
     excerpt: article?.excerpt ?? "",
     content: article?.content ?? "",
     coverImage: article?.coverImage,
@@ -54,7 +55,8 @@ function Form({ id, article }) {
   function payload() {
     return {
       title: form.title,
-      slug: form.slug,
+      slug: form.slug || undefined,
+      authorName: form.authorName,
       excerpt: form.excerpt,
       content: form.content,
       ...(form.coverImage ? { coverImage: form.coverImage } : {}),
@@ -121,17 +123,29 @@ function Form({ id, article }) {
           />
         </div>
         <div className="form-control">
-          <label htmlFor="a-slug" className="mb-1 text-sm font-medium">Slug (adresse : /blog/...) *</label>
+          <label htmlFor="a-slug" className="mb-1 text-sm font-medium">Slug (adresse : /blog/...)</label>
           <input
             id="a-slug"
             className="input input-bordered w-full"
-            required
             maxLength={80}
+            placeholder="Généré automatiquement à partir du titre"
             value={form.slug}
             onChange={(e) => {
               setSlugTouched(true);
               set("slug", e.target.value);
             }}
+          />
+        </div>
+        <div className="form-control">
+          <label htmlFor="a-author" className="mb-1 text-sm font-medium">Auteur éditorial *</label>
+          <input
+            id="a-author"
+            className="input input-bordered w-full"
+            required
+            maxLength={100}
+            placeholder="Nom affiché publiquement"
+            value={form.authorName}
+            onChange={(e) => set("authorName", e.target.value)}
           />
         </div>
         <div className="form-control">

@@ -7,11 +7,12 @@ import { requirePermission } from "./lib/auth";
 import { logAudit } from "./lib/audit";
 import { scheduleNotification } from "./lib/notify";
 import { articleStatusValidator } from "./lib/validators";
-import { assertSlug, clampText } from "./lib/validation";
+import { assertSlug, clampText, isArticleViewAllowed } from "./lib/validation";
 
 const articleData = v.object({
   title: v.string(),
-  slug: v.string(),
+  slug: v.optional(v.string()),
+  authorName: v.string(),
   excerpt: v.string(),
   content: v.string(),
   coverImage: v.optional(v.id("_storage")),
@@ -20,6 +21,17 @@ const articleData = v.object({
   seoTitle: v.optional(v.string()),
   seoDescription: v.optional(v.string()),
 });
+
+function slugify(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80)
+    .replace(/-+$/g, "");
+}
 
 function readingMinutes(content: string): number {
   return Math.max(1, Math.ceil(content.trim().split(/\s+/).length / 200));
@@ -33,7 +45,8 @@ function clean(data: typeof articleData.type) {
     .map((t) => clampText("Tag", t, 1, 40));
   return {
     title: clampText("Titre", data.title, 3, 160),
-    slug: assertSlug(data.slug),
+    slug: assertSlug(data.slug?.trim() || slugify(data.title)),
+    authorName: clampText("Auteur", data.authorName, 1, 100),
     excerpt: clampText("Résumé", data.excerpt, 10, 400),
     content: clampText("Contenu", data.content, 1, 100_000),
     coverImage: data.coverImage,
@@ -53,6 +66,7 @@ async function hydrate(ctx: QueryCtx, a: Doc<"articles">) {
   ).filter((c): c is Doc<"categories"> => c !== null);
   return {
     ...a,
+    authorName: a.authorName ?? "Mysoft",
     coverImageUrl: a.coverImage ? await ctx.storage.getUrl(a.coverImage) : null,
     categories: categories.map((c) => ({ _id: c._id, name: c.name, slug: c.slug })),
   };
@@ -81,6 +95,7 @@ export const listPublished = query({
           tags: h.tags,
           publishedAt: h.publishedAt,
           authorName: h.authorName,
+          views: h.views ?? 0,
         };
       }),
     );
@@ -137,7 +152,8 @@ export const listForBlog = query({
           .map((c) => ({ name: c.name, slug: c.slug })),
         tags: a.tags,
         publishedAt: a.publishedAt,
-        authorName: a.authorName,
+        authorName: a.authorName ?? "Mysoft",
+        views: a.views ?? 0,
         readMinutes: a.readMinutes ?? readingMinutes(a.content),
       })),
     );
@@ -157,14 +173,33 @@ export const listForBlog = query({
 export const getBySlug = query({
   args: { slug: v.string() },
   handler: async (ctx, args) => {
-    const a = await ctx.db
+    let a = await ctx.db
       .query("articles")
       .withIndex("by_slug", (q) => q.eq("slug", args.slug))
       .unique();
-    if (a === null || a.status !== "published") return null; // les brouillons restent privés
+    let redirectSlug: string | null = null;
+    if (a === null) {
+      const alias = await ctx.db
+        .query("articleAliases")
+        .withIndex("by_slug", (q) => q.eq("slug", args.slug))
+        .unique();
+      if (alias) {
+        const aliased = await ctx.db.get(alias.articleId);
+        if (aliased && aliased.status === "published") {
+          a = aliased;
+          redirectSlug = aliased.slug;
+        }
+      }
+    }
+    if (a === null || a.status !== "published") return null;
     const h = await hydrate(ctx, a);
     const { authorId: _authorId, ...publicFields } = h;
-    return { ...publicFields, readMinutes: a.readMinutes ?? readingMinutes(a.content) };
+    return {
+      ...publicFields,
+      readMinutes: a.readMinutes ?? readingMinutes(a.content),
+      views: a.views ?? 0,
+      redirectSlug,
+    };
   },
 });
 
@@ -208,7 +243,8 @@ export const list = query({
         status: a.status,
         updatedAt: a.updatedAt,
         publishedAt: a.publishedAt,
-        authorName: a.authorName,
+        authorName: a.authorName ?? "Mysoft",
+        views: a.views ?? 0,
       })),
     };
   },
@@ -229,6 +265,11 @@ async function assertSlugFree(ctx: QueryCtx, slug: string, exceptId?: string) {
     .withIndex("by_slug", (q) => q.eq("slug", slug))
     .unique();
   if (clash && clash._id !== exceptId) throw new ConvexError("Ce slug est déjà utilisé.");
+  const alias = await ctx.db
+    .query("articleAliases")
+    .withIndex("by_slug", (q) => q.eq("slug", slug))
+    .unique();
+  if (alias && alias.articleId !== exceptId) throw new ConvexError("Ce slug est déjà utilisé.");
 }
 
 export const create = mutation({
@@ -242,7 +283,8 @@ export const create = mutation({
       ...data,
       status: "draft",
       authorId: actor._id,
-      authorName: actor.name ?? actor.email,
+      authorName: data.authorName,
+      views: 0,
       createdAt: now,
       updatedAt: now,
     });
@@ -263,12 +305,60 @@ export const update = mutation({
       ...data,
       status: existing.status,
       authorId: existing.authorId,
-      authorName: existing.authorName,
+      authorName: data.authorName,
       createdAt: existing.createdAt,
       publishedAt: existing.publishedAt,
+      views: existing.views ?? 0,
       updatedAt: Date.now(),
     });
+    if (existing.slug !== data.slug) {
+      const alias = await ctx.db
+        .query("articleAliases")
+        .withIndex("by_slug", (q) => q.eq("slug", existing.slug))
+        .unique();
+      if (alias === null) {
+        await ctx.db.insert("articleAliases", {
+          articleId: args.id,
+          slug: existing.slug,
+          createdAt: Date.now(),
+        });
+      }
+    }
     await logAudit(ctx, actor, "article.update", "articles", args.id, data.title);
+    return null;
+  },
+});
+
+/** Compte une consultation unique toutes les 30 minutes pour une clé anonyme stable du navigateur. */
+export const recordView = mutation({
+  args: { id: v.id("articles"), viewerKey: v.string() },
+  handler: async (ctx, args) => {
+    const key = args.viewerKey.trim();
+    if (!/^[a-zA-Z0-9_-]{16,128}$/.test(key)) {
+      throw new ConvexError("Identifiant de consultation invalide.");
+    }
+    const article = await ctx.db.get(args.id);
+    if (article === null || article.status !== "published") return null;
+
+    const now = Date.now();
+    const existing = await ctx.db
+      .query("articleViews")
+      .withIndex("by_article_viewer", (q) =>
+        q.eq("articleId", args.id).eq("viewerKey", key),
+      )
+      .unique();
+    if (!isArticleViewAllowed(existing?.lastViewedAt, now)) return null;
+
+    if (existing) {
+      await ctx.db.patch(existing._id, { lastViewedAt: now });
+    } else {
+      await ctx.db.insert("articleViews", {
+        articleId: args.id,
+        viewerKey: key,
+        lastViewedAt: now,
+      });
+    }
+    await ctx.db.patch(args.id, { views: (article.views ?? 0) + 1 });
     return null;
   },
 });

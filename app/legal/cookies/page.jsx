@@ -62,15 +62,15 @@ export default async function CookiesPage() {
 
         <LegalSection title="2. Cookies utilisés par Mysoft">
           <p>
-            La version actuelle du site étant principalement
-            institutionnelle et frontend, aucun système spécifique de
-            suivi publicitaire ou d'analyse avancée n'est déclaré ici.
+            Mysoft utilise uniquement les technologies nécessaires à son fonctionnement,
+            notamment la mémorisation du consentement, la sécurité des échanges et
+            l'authentification de l'espace d'administration.
           </p>
-
           <p>
-            Les cookies effectivement utilisés devront être réévalués
-            lorsque de nouveaux services, outils d'analyse,
-            authentification ou fonctionnalités backend seront intégrés.
+            Aucun cookie publicitaire n'est utilisé. Aucun outil tiers de mesure d'audience
+            n'est activé actuellement. Si cela évolue, cette politique sera mise à jour
+            avant toute activation et, lorsque la réglementation l'exige, votre accord
+            sera sollicité.
           </p>
         </LegalSection>
 

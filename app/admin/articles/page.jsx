@@ -151,10 +151,15 @@ function List() {
                     {a.title}
                   </Link>
                   <p className="text-sm text-base-content/60">
-                    /blog/{a.slug} · modifié le {formatDate(a.updatedAt)}
+                    {a.authorName} · /blog/{a.slug} · modifié le {formatDate(a.updatedAt)}
                   </p>
                 </div>
-                <span className={`badge ${BADGES[a.status]}`}>{ARTICLE_STATUS_LABELS[a.status]}</span>
+                <div className="flex shrink-0 items-center gap-3">
+                  <span className="rounded-xl bg-base-200 px-3 py-2 text-sm font-semibold" title="Nombre de vues">
+                    {a.views ?? 0} vues
+                  </span>
+                  <span className={`badge ${BADGES[a.status]}`}>{ARTICLE_STATUS_LABELS[a.status]}</span>
+                </div>
               </li>
             ))}
           </ul>

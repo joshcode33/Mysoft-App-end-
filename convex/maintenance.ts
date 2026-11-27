@@ -30,6 +30,40 @@ export const cleanup = internalMutation({
         expired++;
       }
     }
-    return { orphans, expired };
+    let viewEventsRemoved = 0;
+    const viewEvents = await ctx.db.query("articleViews").take(2000);
+    for (const row of viewEvents) {
+      if (now - row.lastViewedAt > 90 * DAY) {
+        await ctx.db.delete(row._id);
+        viewEventsRemoved++;
+      }
+    }
+    let inactiveSessionsRemoved = 0;
+    const activities = await ctx.db.query("adminActivity").take(2000);
+    for (const row of activities) {
+      if (now - row.lastActivityAt > DAY) {
+        await ctx.db.delete(row._id);
+        inactiveSessionsRemoved++;
+      }
+    }
+    return { orphans, expired, viewEventsRemoved, inactiveSessionsRemoved };
+  },
+});
+
+/** Migration rétrocompatible : initialise les compteurs sans écraser les valeurs existantes. */
+export const backfillArticleDefaults = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const articles = await ctx.db.query("articles").take(5000);
+    let updated = 0;
+    for (const article of articles) {
+      const patch: { views?: number } = {};
+      if (article.views === undefined) patch.views = 0;
+      if (Object.keys(patch).length > 0) {
+        await ctx.db.patch(article._id, patch);
+        updated++;
+      }
+    }
+    return { updated };
   },
 });

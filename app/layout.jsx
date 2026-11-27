@@ -2,6 +2,7 @@ import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import ConvexClientProvider from "@/components/ConvexClientProvider";
+import CookieConsent from "@/components/CookieConsent";
 export const metadata = {
   metadataBase: new URL("https://mysft.site"),
 
@@ -58,6 +59,7 @@ export default function RootLayout({ children }) {
          </main>
 
           <Footer />
+          <CookieConsent />
          </ConvexClientProvider >
       </body>
     </html>
