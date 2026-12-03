@@ -78,13 +78,22 @@ export default async function LegalNoticePage() {
           </div>
         </LegalSection>
 
-        <LegalSection title="2. Hébergement">
-          <p>
-            Les informations relatives au prestataire d'hébergement
-            devront être complétées avec les coordonnées exactes du
-            fournisseur utilisé lors de la mise en production du site.
-          </p>
-        </LegalSection>
+             
+      <LegalSection title="2. Hébergement">
+        <p>
+          Le site web de Mysoft est hébergé par :
+        </p>
+        <ul>
+          <li><strong>Prestataire :</strong> Vercel Inc.</li>
+          <li><strong>Site officiel :</strong>{" "}
+            <a href="https://vercel.com" target="_blank" rel="noopener noreferrer">
+              https://vercel.com
+            </a>
+          </li>
+          <li><strong>Type d'hébergement :</strong> Cloud Hosting.</li>
+        </ul>
+      </LegalSection>
+```
 
         <LegalSection title="3. Propriété intellectuelle">
           <p>
