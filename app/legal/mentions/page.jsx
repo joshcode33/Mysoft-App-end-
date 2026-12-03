@@ -33,11 +33,7 @@ export default async function LegalNoticePage() {
             Mentions légales
           </h1>
 
-          <p className="mt-6 max-w-2xl text-lg leading-8 text-base-content/65">
-            Informations relatives à l'éditeur et au site
-            institutionnel de Mysoft.
-          </p>
-
+          
         </div>
       </section>
 
